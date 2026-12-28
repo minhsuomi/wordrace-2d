@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Ctext x='50%25' y='56%25' font-size='36' text-anchor='middle' dominant-baseline='middle'%3E%F0%9F%8F%8E%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <title>WordRace 2D — Đua Xe Học Tiếng Anh</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Thanh trạng thái trên cùng -->
+    <header class="hud-bar">
+      <div class="hud-group">
+        <div class="hud-pill score-pill" title="Điểm số">
+          <span class="label">ĐIỂM</span>
+          <span id="scoreVal" class="value">0</span>
+        </div>
+        <div class="hud-pill streak-pill" title="Chuỗi đúng liên tiếp">
+          <span class="label">COMBO</span>
+          <span id="streakVal" class="value">x1</span>
+        </div>
+      </div>
+
+      <div class="hud-group center-progress">
+        <span id="progressVal" class="progress-text">0 / 10</span>
+        <span id="timerBadge" class="timer-badge hidden" title="Thời gian còn lại">60s</span>
+        <span id="speedBadge" class="speed-badge" title="Tốc độ hiện tại">1.0x</span>
+      </div>
+
+      <div class="hud-group">
+        <div id="shieldPill" class="hud-pill shield-pill hidden" title="Đang có Khiên bảo vệ">🛡️</div>
+        <div id="livesBox" class="hud-pill lives-pill" title="Số mạng còn lại" aria-label="Số mạng">❤️❤️❤️</div>
+        <button id="viewToggleBtn" class="icon-btn view-pill-btn" title="Đổi góc nhìn 2D / 2.5D" aria-label="Đổi góc nhìn 2D hoặc 2.5D">2D</button>
+        <button id="settingsBtn" class="icon-btn" title="Cài đặt (âm thanh, giao diện, chữ)" aria-label="Cài đặt">⚙️</button>
+        <button id="pauseBtn" class="icon-btn" title="Tạm dừng (Esc / Space)" aria-label="Tạm dừng" disabled>⏸</button>
+      </div>
+    </header>
+
+    <!-- Khung câu hỏi -->
+    <section class="question-banner" aria-live="polite">
+      <div class="question-meta">
+        <span id="qTypeBadge" class="badge type-badge">Điền từ</span>
+        <span id="qLevel" class="badge level-badge">A1</span>
+        <span id="qTopic" class="badge topic-badge">Sẵn sàng xuất phát!</span>
+        <span id="examModeBadge" class="badge exam-badge hidden">THI THỬ</span>
+        <button id="bookmarkQBtn" class="mini-listen-btn hidden" type="button" title="Lưu vào sổ tay">☆ Lưu</button>
+        <button id="ttsSpeedCycleBtn" class="mini-listen-btn hidden" type="button" title="Đổi tốc độ đọc TTS">1.0×</button>
+        <button id="hintBtn" class="mini-listen-btn hidden" type="button" title="Gợi ý chữ cái đầu">💡 Gợi ý</button>
+        <button id="readingReadyBtn" class="mini-listen-btn reading-ready-btn hidden" type="button" title="Chạy ngay (Space)">✓ Đã đọc xong (Space)</button>
+        <button id="replayTtsBtn" class="mini-listen-btn hidden" type="button" title="Nghe lại">🔊 Nghe lại</button>
+      </div>
+      <div id="qSentence" class="question-sentence">
+        Chọn chế độ và nhấn <strong>Bắt đầu</strong> để đua xe luyện tiếng Anh.
+      </div>
+      <div id="qHint" class="question-hint hidden"></div>
+      <div id="qFeedback" class="question-feedback hidden"></div>
+      <div id="qTranslation" class="question-translation hidden"></div>
+    </section>
+
+    <!-- Khu vực đường đua 2D -->
+    <main class="stage-wrap">
+      <canvas id="gameCanvas" width="600" height="520"></canvas>
+
+      <!-- Menu bắt đầu (siêu thoáng: 2 dòng đầu + 3 tab Đua / Tự chọn / Khác) -->
+      <div id="menuOverlay" class="overlay">
+        <div class="card menu-card lux-menu-v2">
+          <!-- Dòng 1: Thương hiệu + Tài khoản -->
+          <div class="menu-top-row lux-head-row">
+            <h1 class="lux-brand-title">WordRace</h1>
+            <button id="openAccountBtn" class="account-pill" type="button" title="Đăng nhập / Hồ sơ">
+              <span class="acc-avatar" id="menuAvatar">👤</span>
+              <span class="acc-name" id="menuUserName">Khách</span>
+            </button>
+          </div>
+
+          <!-- Dòng 2: XP, Kỷ lục, 💰 Xu (mở Garage), 🏅 Huy hiệu -->
+          <div class="record-bar compact-record lux-stats-row">
+            <span title="Điểm tích lũy xếp hạng (không trừ khi mua đồ)">⭐ <strong id="menuLifetimeXp">0</strong> XP</span>
+            <span title="Kỷ lục 1 ván">🏆 <strong id="menuBestScore">0</strong></span>
+            <button id="openGarageFromCoinBtn" class="coin-garage-btn" type="button" title="Xu mua đồ — bấm để mở Garage">
+              💰 <strong id="menuTotalPoints">0</strong><span id="garageAffordDot" class="afford-dot hidden"></span>
+            </button>
+            <button id="menuHeaderBadgesBtn" class="lux-mini-chip" type="button" title="Xem huy hiệu thành tích">
+              <span id="menuHeaderBadges">🏅 0/14</span>
+            </button>
+          </div>
+
+          <!-- Segmented Tabs -->
+          <div class="tab-bar menu-persona-tabs">
+            <button id="menuTabRace" class="tab-btn active" type="button" title="Đua lộ trình CEFR A1–C2 kiếm XP & Xu, qua Thi cấp ≥75% để lên level">🏁 Đua</button>
+            <button id="menuTabStudy" class="tab-btn" type="button" title="Tự chọn dạng bài, level đã mở & kiểu chơi (nhận 35% điểm)">🎯 Tự chọn</button>
+            <button id="menuTabOther" class="tab-btn" type="button" title="2 người, Ôn nhanh, Sát hạch 60 câu, Top 5 & Studio">⋯ Khác</button>
+          </div>
+
+          <!-- Tab 1: Đua -->
+          <div id="menuPaneRace">
+            <div class="lux-race-top">
+              <select id="raceThemeSelect" class="mini-select" style="flex:1;min-width:0;" aria-label="Chọn lộ trình hoặc chuyên đề" title="Lộ trình chính mở cấp độ chung cho cả chuyên đề">
+                <optgroup label="Lộ trình chính">
+                  <option value="ALL" selected>🌐 CEFR chuẩn</option>
+                </optgroup>
+                <optgroup label="Chuyên đề">
+                  <option value="daily">🏠 Đời sống</option>
+                  <option value="travel">✈️ Du lịch</option>
+                  <option value="work">💼 Công việc</option>
+                  <option value="academic">🎓 Học thuật</option>
+                </optgroup>
+              </select>
+              <select id="raceSpeedSelect" class="mini-select" aria-label="Tốc độ đua" title="Tốc độ xe">
+                <option value="slow">Chậm</option>
+                <option value="normal" selected>Vừa</option>
+                <option value="fast">Nhanh</option>
+              </select>
+              <span class="lux-star-pill" title="Tổng sao đạt được"><strong id="totalStarsVal">⭐ 0/108</strong></span>
+            </div>
+            <div class="stage-roadmap" id="stageRoadmap"></div>
+            <div id="stageMissionList" class="mission-grid"></div>
+            <div class="lux-goal-suggest-row">
+              <div class="daily-goal-wrap lux-goal-inline" title="Mục tiêu ngày — thưởng +50 XP & Xu khi hoàn thành">
+                <div class="daily-goal-head">
+                  <span>🎯 <span id="dailyGoalText">0/20</span></span>
+                </div>
+                <div class="chart-track"><div id="dailyGoalFill" class="chart-fill" style="width:0%;background:#4f46e5;"></div></div>
+              </div>
+              <button id="recommendedActionBtn" class="rec-action-btn lux-suggest-pill" type="button" title="Gợi ý tiếp theo">
+                💡 Gợi ý
+              </button>
+            </div>
+            <button id="startRaceBtn" class="primary-btn start-cta" type="button">🏁 Đua</button>
+            <div class="lux-bottom-2col">
+              <button id="startDailyBtn" class="nav-chip placement-chip" type="button" title="10 câu cố định mỗi ngày — thưởng +150 XP & Xu lần đầu">📅 Hôm nay</button>
+              <button id="startHardcoreBtn" class="nav-chip" type="button" title="1 mạng duy nhất, tốc độ tăng mạnh — hệ số 1.3×">🔥 Sinh tồn</button>
+            </div>
+          </div>
+
+          <!-- Tab 2: Tự chọn -->
+          <div id="menuPaneStudy" class="hidden">
+            <div id="practiceEconomyNote" class="quick-summary hidden"></div>
+            <div class="menu-grid lux-filter-grid">
+              <label class="field-box lux-inline-field" title="Chọn dạng câu hỏi">
+                <span>Dạng</span>
+                <select id="exerciseTypeSelect">
+                  <option value="ALL" selected>Tất cả</option>
+                  <option value="fill">Điền từ</option>
+                  <option value="synonym">Đồng/Trái</option>
+                  <option value="translate">Dịch</option>
+                  <option value="error">Lỗi sai</option>
+                  <option value="spelling">Chính tả</option>
+                  <option value="collocation">Cụm từ</option>
+                  <option value="dialogue">Giao tiếp</option>
+                  <option value="reading">Đọc hiểu</option>
+                </select>
+              </label>
+
+              <label class="field-box lux-inline-field" title="Chỉ mở level đã qua Thi cấp ≥75% bên mục Đua">
+                <span>Level</span>
+                <select id="levelSelect">
+                  <option value="ALL" selected>Tất cả</option>
+                  <option value="A1">A1</option>
+                  <option value="A2">A2</option>
+                  <option value="B1">B1</option>
+                  <option value="B2">B2</option>
+                  <option value="C1">C1</option>
+                  <option value="C2">C2</option>
+                </select>
+              </label>
+
+              <label class="field-box lux-inline-field" title="Chủ đề chi tiết">
+                <span>Chủ đề</span>
+                <select id="topicSelect">
+                  <option value="ALL">Tất cả</option>
+                </select>
+              </label>
+
+              <label class="field-box lux-inline-field" id="countField" title="Số câu mỗi ván">
+                <span>Số câu</span>
+                <select id="countSelect">
+                  <option value="8">8</option>
+                  <option value="10" selected>10</option>
+                  <option value="20">20</option>
+                </select>
+              </label>
+
+              <label class="field-box lux-inline-field" title="Kiểu chơi — Tự chọn nhận 35% điểm">
+                <span>Kiểu</span>
+                <select id="gameModeSelect">
+                  <option value="classic" selected>Theo câu</option>
+                  <option value="exam">Không trợ giúp</option>
+                  <option value="listening">Nghe</option>
+                  <option value="timed">60 giây</option>
+                  <option value="endless">Vô tận</option>
+                </select>
+              </label>
+
+              <label class="field-box lux-inline-field" title="Tốc độ xe">
+                <span>Tốc độ</span>
+                <select id="speedSelect">
+                  <option value="slow">Chậm</option>
+                  <option value="normal" selected>Vừa</option>
+                  <option value="fast">Nhanh</option>
+                </select>
+              </label>
+            </div>
+            <div id="menuFilterWarn" class="inline-warn hidden"></div>
+            <button id="startPracticeBtn" class="primary-btn start-cta" type="button" title="Chế độ Tự chọn nhận 35% điểm tích lũy">🚀 Bắt đầu</button>
+            <div class="lux-bottom-4col">
+              <button id="openFlashcardBtn" class="nav-chip" type="button" title="Thẻ ghi nhớ">🃏 Thẻ</button>
+              <button id="openWeakBtn" class="nav-chip" type="button" title="Câu sai">🎯 Câu sai (<span id="weakCountLabel">0</span>)</button>
+              <button id="openBookmarksBtn" class="nav-chip" type="button" title="Đã lưu">⭐ Đã lưu (<span id="bookmarkCountLabel">0</span>)</button>
+              <button id="openStatsBtn" class="nav-chip" type="button" title="Báo cáo năng lực CEFR">📊 Báo cáo</button>
+            </div>
+          </div>
+
+          <!-- Tab 3: Khác (thoáng 5 thẻ: 2×2 + Studio toàn hàng, không trùng Garage) -->
+          <div id="menuPaneOther" class="hidden">
+            <div class="teacher-actions-grid util-grid-fill lux-util-1line lux-util-5">
+              <button id="start2pBtn" class="teacher-card-btn" type="button" title="2 người chơi cùng máy: P1 (A/D) vs P2 (←/→)">
+                <strong>👥 2 Người</strong>
+                <span>P1/P2</span>
+              </button>
+              <button id="startWarmupBtn" class="teacher-card-btn" type="button" title="Ôn nhanh 2 phút (ưu tiên câu sai & đã lưu)">
+                <strong>⚡ Ôn nhanh</strong>
+                <span>2p</span>
+              </button>
+              <button id="startPlacementBtn" class="teacher-card-btn" type="button" title="Sát hạch 60 câu (A1–C2, đủ 8 dạng). Không tự mở khóa level. Hết lượt mua thêm trong Garage → Vật phẩm (1.000 Xu).">
+                <strong>🧭 Sát hạch</strong>
+                <span>60c • <strong id="placementCreditsLabel">2</strong> lượt</span>
+              </button>
+              <button id="openBoardBtn" class="teacher-card-btn" type="button" title="Bảng xếp hạng Top 5 theo XP trọn đời">
+                <strong>🏆 Top 5</strong>
+                <span>XP</span>
+              </button>
+              <button id="openStudioBtn" class="teacher-card-btn span-full" type="button" title="Quản lý câu hỏi & Excel .xlsx (cần mật khẩu)">
+                <strong>🛠️ Studio</strong>
+                <span><span id="deckSourceLabel">2474</span> câu</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tài khoản (Đăng nhập / Đăng ký / Hồ sơ) -->
+      <div id="accountOverlay" class="overlay hidden">
+        <div class="card compact-card">
+          <h2>👤 Tài khoản người chơi</h2>
+          <p class="subtitle tiny-sub">Lưu cục bộ trên trình duyệt để theo dõi kỷ lục, xe mở khóa và tự ghi danh vào Top 5.</p>
+
+          <div id="authView">
+            <div class="tab-bar">
+              <button id="tabLoginBtn" class="tab-btn active" type="button">Đăng nhập</button>
+              <button id="tabRegisterBtn" class="tab-btn" type="button">Đăng ký</button>
+            </div>
+
+            <div id="regNameRow" class="form-field hidden">
+              <label for="accDisplayName">Tên hiển thị</label>
+              <input id="accDisplayName" type="text" maxlength="18" placeholder="VD: Minh Anh" />
+            </div>
+            <div class="form-field">
+              <label for="accUsername">Tên đăng nhập</label>
+              <input id="accUsername" type="text" maxlength="18" placeholder="VD: minhanh" />
+            </div>
+            <div class="form-field">
+              <label for="accPassword">Mật khẩu</label>
+              <input id="accPassword" type="password" maxlength="24" placeholder="Tối thiểu 4 ký tự" />
+            </div>
+
+            <div id="accStatus" class="import-status hidden"></div>
+
+            <div class="btn-row">
+              <button id="authSubmitBtn" class="primary-btn" type="button">Đăng nhập</button>
+              <button id="closeAccountBtn" class="secondary-btn" type="button">Đóng</button>
+            </div>
+          </div>
+
+          <div id="profileView" class="hidden">
+            <div class="profile-summary">
+              <div class="profile-name" id="profDisplayName">Minh Anh</div>
+              <div class="profile-user">@<span id="profUsername">minhanh</span></div>
+              <div id="profPlacementCard" class="placement-card hidden">
+                <div class="placement-scale" id="profPlacementScale"></div>
+                <div class="placement-skills" id="profPlacementSkills"></div>
+                <div id="profPlacementAdvice" class="placement-advice"></div>
+              </div>
+
+          <div class="stats-grid">
+                <div class="stat-box"><span class="stat-num" id="profBest">0</span><span class="stat-lbl">Kỷ lục</span></div>
+                <div class="stat-box"><span class="stat-num" id="profTotal">0</span><span class="stat-lbl">Tích lũy</span></div>
+                <div class="stat-box"><span class="stat-num" id="profGames">0</span><span class="stat-lbl">Số ván</span></div>
+              </div>
+              <div class="save-score-box">
+                <input id="editDisplayNameInput" type="text" maxlength="18" placeholder="Đổi tên hiển thị..." />
+                <button id="saveDisplayNameBtn" class="small-save-btn" type="button">Đổi tên</button>
+              </div>
+              <div class="template-row" style="justify-content:center;margin-top:6px;">
+                <button id="exportProfileBtn" class="mini-link-btn" type="button">⬇ Sao lưu (.json)</button>
+                <label class="mini-link-btn share" for="importProfileInput" style="cursor:pointer;">📂 Khôi phục (.json)</label>
+                <input id="importProfileInput" type="file" accept=".json" hidden />
+                <button id="resetCampaignBtn" class="mini-link-btn" type="button" title="Khóa lại về Màn 1 (A1)">↺ Reset Đua</button>
+              </div>
+              <div id="profileStatus" class="import-status hidden"></div>
+            </div>
+            <div class="btn-row">
+              <button id="logoutBtn" class="secondary-btn" type="button">Đăng xuất</button>
+              <button id="closeProfileBtn" class="primary-btn" type="button">Xong</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cài đặt trận Đua 2 người -->
+      <div id="setup2pOverlay" class="overlay hidden">
+        <div class="card compact-card">
+          <div class="studio-head">
+            <h2>👥 Cài đặt Đua 2 người</h2>
+            <button id="closeSetup2pBtn" class="close-x" type="button" aria-label="Đóng">✕</button>
+          </div>
+          <p class="subtitle tiny-sub">P1 dùng <kbd>A</kbd>/<kbd>D</kbd> • P2 dùng <kbd>←</kbd>/<kbd>→</kbd> • Bốc ngẫu nhiên công bằng (không ưu tiên câu yếu của 1 người).</p>
+          <div class="menu-grid">
+            <label class="field-box">
+              <span>Dạng bài</span>
+              <select id="p2TypeSelect">
+                <option value="ALL" selected>Tất cả (8 dạng)</option>
+                <option value="fill">Điền từ</option>
+                <option value="synonym">Đồng / Trái nghĩa</option>
+                <option value="translate">Dịch nghĩa</option>
+                <option value="error">Tìm lỗi sai</option>
+                <option value="spelling">Chính tả</option>
+                <option value="collocation">Ghép cụm từ</option>
+                <option value="dialogue">Giao tiếp</option>
+                <option value="reading">Đọc hiểu ngắn</option>
+              </select>
+            </label>
+            <label class="field-box">
+              <span>Level / CEFR</span>
+              <select id="p2LevelSelect">
+                <option value="ALL" selected>Tất cả (A1–C2)</option>
+                <option value="A1">A1</option>
+                <option value="A2">A2</option>
+                <option value="B1">B1</option>
+                <option value="B2">B2</option>
+                <option value="C1">C1</option>
+                <option value="C2">C2</option>
+              </select>
+            </label>
+            <label class="field-box">
+              <span>Số câu</span>
+              <select id="p2CountSelect">
+                <option value="8">8 câu</option>
+                <option value="10" selected>10 câu</option>
+                <option value="15">15 câu</option>
+                <option value="20">20 câu</option>
+              </select>
+            </label>
+            <label class="field-box">
+              <span>Tốc độ</span>
+              <select id="p2SpeedSelect">
+                <option value="slow">Chậm</option>
+                <option value="normal" selected>Vừa</option>
+                <option value="fast">Nhanh</option>
+              </select>
+            </label>
+          </div>
+          <div class="btn-row">
+            <button id="cancelSetup2pBtn" class="secondary-btn" type="button">Đóng</button>
+            <button id="confirmStart2pBtn" class="primary-btn" type="button">🏁 Bắt đầu đua 2P</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Garage & Huy hiệu (tách tab riêng: Loại xe / Màu xe / Hiệu ứng / Huy hiệu) -->
+      <div id="garageOverlay" class="overlay hidden">
+        <div class="card studio-card garage-card">
+          <div class="studio-head">
+            <h2>🚗 Garage &amp; Huy hiệu</h2>
+            <button id="closeGarageXBtn" class="close-x" type="button" aria-label="Đóng">✕</button>
+          </div>
+          <div class="garage-wallet-bar">
+            <span>Số dư điểm tích lũy (chỉ kiếm ở mục Đua):</span>
+            <strong>💰 <span id="garagePointsVal">0</span></strong>
+          </div>
+          <div class="tab-bar garage-tabs">
+            <button id="garageTabBody" class="tab-btn active" type="button">🏎️ Loại xe</button>
+            <button id="garageTabColor" class="tab-btn" type="button">🎨 Màu xe</button>
+            <button id="garageTabTrail" class="tab-btn" type="button">✨ Hiệu ứng</button>
+            <button id="garageTabItems" class="tab-btn" type="button">🎫 Vật phẩm</button>
+            <button id="garageTabBadge" class="tab-btn" type="button">🏅 Huy hiệu</button>
+          </div>
+
+          <div id="garagePaneBody" class="garage-pane">
+            <div id="carBodySelector" class="garage-grid"></div>
+          </div>
+          <div id="garagePaneColor" class="garage-pane hidden">
+            <div id="carSelector" class="garage-grid"></div>
+          </div>
+          <div id="garagePaneTrail" class="garage-pane hidden">
+            <div id="trailSelector" class="garage-grid"></div>
+          </div>
+          <div id="garagePaneItems" class="garage-pane hidden">
+            <div id="shopItemsSelector" class="garage-grid"></div>
+          </div>
+          <div id="garagePaneBadge" class="garage-pane hidden">
+            <p class="subtitle tiny-sub" style="margin-bottom:8px;">Huy hiệu chỉ đạt được qua <strong>thành tích thi đấu thực tế</strong> (không mua bằng điểm).</p>
+            <div id="menuBadges" class="badges-grid-pro" aria-label="Huy hiệu thành tích"></div>
+          </div>
+
+          <div class="btn-row" style="margin-top:10px;">
+            <button id="closeGarageBtn" class="primary-btn" type="button">Xong</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Studio chỉnh sửa câu hỏi trực tiếp -->
+      <div id="studioOverlay" class="overlay hidden">
+        <div class="card studio-card">
+          <div class="studio-head">
+            <h2>🛠️ Question Studio</h2>
+            <button id="closeStudioBtn" class="close-x" type="button" aria-label="Đóng">✕</button>
+          </div>
+
+          <div class="deck-lib-row">
+            <select id="deckLibrarySelect" aria-label="Chọn bộ câu hỏi"></select>
+            <button id="newDeckBtn" class="secondary-btn small-btn" type="button">+ Bộ mới</button>
+            <button id="deleteDeckBtn" class="secondary-btn small-btn" type="button">Xóa</button>
+          </div>
+
+          <div class="tab-bar">
+            <button id="studioTabEdit" class="tab-btn active" type="button">✏️ Sửa trực tiếp</button>
+            <button id="studioTabImport" class="tab-btn" type="button">📂 Import / Chia sẻ</button>
+          </div>
+
+          <!-- Tab 1: Sửa trực tiếp -->
+          <div id="studioEditPane">
+            <div class="studio-editor-box">
+              <div class="studio-row-2">
+                <select id="stType">
+                  <option value="fill">Điền từ (___)</option>
+                  <option value="synonym">Đồng / Trái nghĩa</option>
+                  <option value="translate">Dịch nghĩa từ</option>
+                  <option value="error">Tìm lỗi sai</option>
+                  <option value="spelling">Chính tả</option>
+                  <option value="collocation">Ghép cụm từ</option>
+                  <option value="dialogue">Giao tiếp ngắn</option>
+                  <option value="reading">Đọc hiểu ngắn</option>
+                </select>
+                <select id="stLevel">
+                  <option value="A1">A1</option>
+                  <option value="A2">A2</option>
+                  <option value="B1">B1</option>
+                  <option value="B2">B2</option>
+                  <option value="C1">C1</option>
+                  <option value="C2">C2</option>
+                  <option value="Custom">Custom</option>
+                </select>
+              </div>
+              <input id="stSentence" type="text" placeholder="Nội dung câu hỏi (dạng Điền từ cần có ___)" />
+              <div class="studio-choices">
+                <label class="choice-edit"><input type="radio" name="stAns" value="0" checked /><input id="stC0" type="text" placeholder="Lựa chọn 1" /></label>
+                <label class="choice-edit"><input type="radio" name="stAns" value="1" /><input id="stC1" type="text" placeholder="Lựa chọn 2" /></label>
+                <label class="choice-edit"><input type="radio" name="stAns" value="2" /><input id="stC2" type="text" placeholder="Lựa chọn 3" /></label>
+              </div>
+              <div class="studio-row-2">
+                <input id="stTopic" type="text" placeholder="Chủ đề (VD: Giới từ)" />
+                <input id="stTranslation" type="text" placeholder="Dịch nghĩa (tùy chọn)" />
+              </div>
+              <input id="stExplanation" type="text" placeholder="Giải thích ngắn (tùy chọn)" />
+              <div class="studio-form-btns">
+                <button id="stSaveQBtn" class="primary-btn small-btn" type="button">+ Thêm câu vào bộ</button>
+                <button id="stCancelEditBtn" class="secondary-btn small-btn hidden" type="button">Hủy sửa</button>
+              </div>
+            </div>
+
+            <div id="studioStatus" class="import-status hidden"></div>
+            <div class="studio-filter-row">
+              <input id="stSearchInput" type="text" placeholder="🔍 Tìm câu hỏi, đáp án, chủ đề..." />
+              <select id="stFilterType" aria-label="Lọc dạng bài">
+                <option value="ALL">Mọi dạng</option>
+                <option value="fill">Điền từ</option>
+                <option value="synonym">Đồng/Trái</option>
+                <option value="translate">Dịch nghĩa</option>
+                <option value="error">Lỗi sai</option>
+                <option value="spelling">Chính tả</option>
+                <option value="collocation">Cụm từ</option>
+                <option value="dialogue">Giao tiếp</option>
+                <option value="reading">Đọc hiểu</option>
+              </select>
+              <select id="stFilterLevel" aria-label="Lọc CEFR">
+                <option value="ALL">Mọi mức</option>
+                <option value="A1">A1</option>
+                <option value="A2">A2</option>
+                <option value="B1">B1</option>
+                <option value="B2">B2</option>
+                <option value="C1">C1</option>
+                <option value="C2">C2</option>
+              </select>
+            </div>
+            <ul id="studioQuestionList" class="studio-q-list"></ul>
+          </div>
+
+          <!-- Tab 2: Import / Export / Share -->
+          <div id="studioImportPane" class="hidden">
+            <div class="deck-save-row">
+              <input id="deckNameInput" type="text" maxlength="28" placeholder="Tên bộ đề mới (VD: Unit 1, TOEIC...)" />
+            </div>
+            <div class="import-actions-top">
+              <label class="file-btn" for="importFileInput">📂 Chọn file Excel (.xlsx) / JSON / CSV</label>
+              <input id="importFileInput" type="file" accept=".xlsx,.xls,.xml,.json,.csv,.txt" hidden />
+              <button id="resetDeckBtn" class="secondary-btn small-btn" type="button">Về mặc định</button>
+            </div>
+            <div class="template-row">
+              <button id="dlXlsTplBtn" class="mini-link-btn share" type="button">⬇ Mẫu (.xlsx)</button>
+              <button id="exportDeckXlsBtn" class="mini-link-btn" type="button">📤 Xuất bộ (.xlsx)</button>
+              <button id="exportQuizXlsBtn" class="mini-link-btn" type="button">📄 Đề kiểm tra (.xlsx)</button>
+              <button id="dlJsonTplBtn" class="mini-link-btn" type="button">⬇ JSON</button>
+              <button id="shareDeckBtn" class="mini-link-btn share" type="button">🔗 Chia sẻ</button>
+            </div>
+            <textarea
+              id="importTextarea"
+              rows="5"
+              placeholder="Khuyến nghị: Tải 'Mẫu Excel (.xlsx)' chuẩn Office 365 có sẵn drop-down list & sheet Hướng dẫn, điền xong rồi chọn file ở trên.&#10;Hoặc dán mảng JSON / CSV trực tiếp tại đây."
+            ></textarea>
+            <div id="importStatus" class="import-status hidden"></div>
+            <div class="btn-row">
+              <button id="saveImportBtn" class="primary-btn" type="button">Lưu & Dùng bộ này</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Thẻ ghi nhớ (Flashcard) trước khi đua -->
+      <div id="flashcardOverlay" class="overlay hidden">
+        <div class="card result-card">
+          <div class="studio-head">
+            <h2>🃏 Thẻ ghi nhớ nhanh</h2>
+            <button id="closeFlashcardBtn" class="close-x" type="button" aria-label="Đóng">✕</button>
+          </div>
+          <div id="fcCounter" class="fc-counter">1 / 10</div>
+          <button id="fcCard" class="fc-card" type="button" title="Nhấn để lật thẻ">
+            <div id="fcBadge" class="badge level-badge" style="margin-bottom:6px;">A1</div>
+            <div id="fcFront" class="fc-front">Câu hỏi</div>
+            <div id="fcBack" class="fc-back hidden"></div>
+            <div class="fc-tap-hint">Chạm vào thẻ để lật đáp án</div>
+          </button>
+          <div class="btn-row">
+            <button id="fcPrevBtn" class="secondary-btn" type="button">← Trước</button>
+            <button id="fcSpeakBtn" class="secondary-btn" type="button">🔊 Nghe</button>
+            <button id="fcBookmarkBtn" class="secondary-btn" type="button">☆ Lưu</button>
+            <button id="fcMasteredBtn" class="secondary-btn" type="button">✅ Đã thuộc</button>
+            <button id="fcNextBtn" class="secondary-btn" type="button">Tiếp →</button>
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.76rem;color:#475569;margin-top:6px;cursor:pointer;">
+            <input id="fcAutoReadChk" type="checkbox" /> Tự đọc tiếng Anh khi chuyển thẻ
+          </label>
+          <button id="fcStartRaceBtn" class="primary-btn" style="margin-top:8px;" type="button">Bắt đầu đua bộ này 🚀</button>
+        </div>
+      </div>
+
+      <!-- Cài đặt âm lượng, bật/tắt âm thanh & cỡ chữ -->
+      <div id="settingsOverlay" class="overlay hidden">
+        <div class="card compact-card">
+          <h2>⚙️ Cài đặt</h2>
+          <div class="audio-toggle-row">
+            <button id="soundBtn" class="secondary-btn audio-toggle-btn" type="button" title="Bật/Tắt hiệu ứng">🔊 SFX</button>
+            <button id="bgmBtn" class="secondary-btn audio-toggle-btn" type="button" title="Bật/Tắt nhạc nền">🎵 BGM</button>
+            <button id="ttsBtn" class="secondary-btn audio-toggle-btn" type="button" title="Bật/Tắt đọc tiếng Anh">🗣️ TTS</button>
+          </div>
+          <div class="option-row" style="margin-bottom:10px;">
+            <label for="themeSelect">Giao diện:</label>
+            <select id="themeSelect">
+              <option value="dark" selected>Tối (Mặc định)</option>
+              <option value="light">Sáng (Máy chiếu)</option>
+              <option value="warm">Dịu mắt (Sepia)</option>
+            </select>
+          </div>
+          <div class="option-row" style="margin-bottom:10px;">
+            <label for="bgmStyleSelect">Nhạc nền:</label>
+            <select id="bgmStyleSelect">
+              <option value="arcade" selected>Năng động (Arcade)</option>
+              <option value="lofi">Nhẹ nhàng (Lo-fi)</option>
+              <option value="focus">Tập trung (Minimal)</option>
+            </select>
+          </div>
+          <div class="option-row" style="margin-bottom:10px;">
+            <label for="qFontSizeSelect">Cỡ chữ câu hỏi:</label>
+            <select id="qFontSizeSelect">
+              <option value="sm">Nhỏ</option>
+              <option value="md" selected>Vừa (Mặc định)</option>
+              <option value="lg">Lớn (Máy chiếu)</option>
+            </select>
+          </div>
+          <div class="option-row" style="margin-bottom:10px;">
+            <label for="dailyGoalSelect">Mục tiêu ngày:</label>
+            <select id="dailyGoalSelect">
+              <option value="10">10 câu / ngày</option>
+              <option value="20" selected>20 câu / ngày</option>
+              <option value="30">30 câu / ngày</option>
+            </select>
+          </div>
+          <div class="slider-row">
+            <label for="sfxVolRange">Hiệu ứng (SFX): <strong id="sfxVolLabel">80%</strong></label>
+            <input id="sfxVolRange" type="range" min="0" max="100" value="80" />
+          </div>
+          <div class="slider-row">
+            <label for="bgmVolRange">Nhạc nền (BGM): <strong id="bgmVolLabel">45%</strong></label>
+            <input id="bgmVolRange" type="range" min="0" max="100" value="45" />
+          </div>
+          <div class="slider-row">
+            <label for="ttsRateRange">Tốc độ đọc TTS: <strong id="ttsRateLabel">1.0x</strong></label>
+            <input id="ttsRateRange" type="range" min="0.6" max="1.3" step="0.05" value="1" />
+          </div>
+          <div class="btn-row">
+            <button id="testTtsBtn" class="secondary-btn" type="button">🔊 Nghe thử</button>
+            <button id="closeSettingsBtn" class="primary-btn" type="button">Xong</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sổ tay từ vựng / câu đã lưu (Bookmarks) -->
+      <div id="bookmarksOverlay" class="overlay hidden">
+        <div class="card result-card">
+          <div class="studio-head">
+            <h2>⭐ Đã lưu</h2>
+            <button id="closeBookmarksBtn" class="close-x" type="button" aria-label="Đóng">✕</button>
+          </div>
+          <ul id="bookmarksList" class="review-list weak-list"></ul>
+          <div class="btn-row">
+            <button id="practiceBookmarksBtn" class="primary-btn" type="button">Ôn tập sổ tay</button>
+            <button id="clearBookmarksBtn" class="secondary-btn" type="button">Xóa hết</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hồ sơ câu hay sai -->
+      <div id="weakOverlay" class="overlay hidden">
+        <div class="card result-card">
+          <h2>🎯 Câu sai</h2>
+          <div class="studio-filter-row" style="margin:6px 0 8px;">
+            <select id="weakFilterType" aria-label="Lọc câu yếu theo dạng bài">
+              <option value="ALL">Mọi dạng</option>
+              <option value="fill">Điền từ</option>
+              <option value="synonym">Đồng/Trái</option>
+              <option value="translate">Dịch nghĩa</option>
+              <option value="error">Lỗi sai</option>
+              <option value="spelling">Chính tả</option>
+              <option value="collocation">Cụm từ</option>
+              <option value="dialogue">Giao tiếp</option>
+              <option value="reading">Đọc hiểu</option>
+            </select>
+            <select id="weakFilterLevel" aria-label="Lọc câu yếu theo CEFR">
+              <option value="ALL">Mọi mức</option>
+              <option value="A1">A1</option>
+              <option value="A2">A2</option>
+              <option value="B1">B1</option>
+              <option value="B2">B2</option>
+              <option value="C1">C1</option>
+              <option value="C2">C2</option>
+            </select>
+          </div>
+          <ul id="weakList" class="review-list weak-list"></ul>
+          <div class="btn-row">
+            <button id="practiceWeakBtn" class="accent-warn-btn" type="button">Luyện riêng câu yếu</button>
+            <button id="clearWeakBtn" class="secondary-btn" type="button">Xóa</button>
+            <button id="closeWeakBtn" class="primary-btn" type="button">Đóng</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Báo cáo tổng hợp CEFR & Thống kê -->
+      <div id="statsOverlay" class="overlay hidden">
+        <div class="card studio-card cefr-card">
+          <div class="studio-head">
+            <h2>📊 Báo cáo năng lực CEFR</h2>
+            <button id="closeStatsBtn" class="close-x" type="button" aria-label="Đóng">✕</button>
+          </div>
+
+          <div id="cefrSummaryBox" class="cefr-summary-box"></div>
+          <div id="cefrRecommendation" class="cefr-rec-box"></div>
+
+          <div class="tab-bar">
+            <button id="tabCefrLevels" class="tab-btn active" type="button">CEFR (A1–C2)</button>
+            <button id="tabCefrTypes" class="tab-btn" type="button">Dạng bài</button>
+            <button id="tabCefrTopics" class="tab-btn" type="button">Chủ đề</button>
+            <button id="tabCefrHistory" class="tab-btn" type="button">Lịch sử</button>
+          </div>
+
+          <div id="topicChart" class="topic-chart cefr-chart-pane"></div>
+
+          <div class="btn-row">
+            <button id="exportCefrReportBtn" class="secondary-btn" type="button">⬇ Báo cáo Excel (.xlsx)</button>
+            <button id="clearTopicStatsBtn" class="secondary-btn" type="button">Xóa dữ liệu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bảng xếp hạng Top 5 (Khoe xe, hiệu ứng, huy hiệu & CEFR) -->
+      <div id="boardOverlay" class="overlay hidden">
+        <div class="card studio-card lb-showcase-card">
+          <div class="studio-head">
+            <h2>🏆 Top 5 Tay Đua</h2>
+            <button id="closeBoardXBtn" class="close-x" type="button" aria-label="Đóng">✕</button>
+          </div>
+          <p class="subtitle tiny-sub" style="margin-bottom:8px;">Mỗi tay đua giữ <strong>1 hạng</strong> — xếp theo <strong>Tổng điểm tích lũy (XP)</strong> (<em>không bị trừ</em> khi dùng Xu 💰 mua đồ trong Garage).</p>
+          <ol id="leaderboardList" class="leaderboard-list lb-pro-list"></ol>
+          <div class="btn-row">
+            <button id="closeBoardBtn" class="primary-btn" type="button">Đóng</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tạm dừng -->
+      <div id="pauseOverlay" class="overlay hidden">
+        <div class="card compact-card">
+          <h2>⏸ Tạm dừng</h2>
+          <p class="subtitle">Nhấn <kbd>Esc</kbd> để tiếp tục hoặc chọn thao tác bên dưới.</p>
+          <div class="pause-menu-stack">
+            <button id="resumeBtn" class="primary-btn" type="button">▶ Tiếp tục đua</button>
+            <button id="bookmarkFromPauseBtn" class="secondary-btn" type="button">☆ Lưu câu này</button>
+            <button id="restartFromPauseBtn" class="secondary-btn" type="button">🔄 Chơi lại từ đầu</button>
+            <button id="menuFromPauseBtn" class="secondary-btn" type="button">🏠 Về Menu lựa chọn</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Màn hình kết thúc -->
+      <div id="resultOverlay" class="overlay hidden">
+        <div class="card result-card">
+          <div id="resultBadge" class="logo-chip">HOÀN THÀNH</div>
+          <h2 id="resultTitle">Tuyệt vời!</h2>
+          <div id="newRecordBanner" class="new-record-banner hidden">🏆 Kỷ lục điểm mới!</div>
+          <div id="autoSavedNote" class="best-summary hidden"></div>
+          <div id="placementCard" class="placement-card hidden">
+            <div class="placement-scale" id="placementScale"></div>
+            <div class="placement-skills" id="placementSkills"></div>
+            <div id="placementAdvice" class="placement-advice"></div>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box"><span class="stat-num" id="finalScore">0</span><span class="stat-lbl" id="finalScoreLbl">Tổng điểm</span></div>
+            <div class="stat-box"><span class="stat-num" id="finalCorrect">0/0</span><span class="stat-lbl">Trả lời đúng</span></div>
+            <div class="stat-box"><span class="stat-num" id="finalBestStreak">0</span><span class="stat-lbl">Chuỗi cao nhất</span></div>
+          </div>
+
+          <div class="best-summary">
+            Kỷ lục: <strong id="resultBestScore">0</strong> điểm • Combo: <strong id="resultBestStreak">0</strong>
+          </div>
+
+          <div id="resultBadgesWrap" class="result-badges-wrap hidden">
+            <div class="result-badges-title">Huy hiệu mở khóa trong ván này</div>
+            <div id="resultBadges" class="badges-row"></div>
+          </div>
+
+          <div id="saveScoreBox" class="save-score-box hidden">
+            <input id="playerNameInput" type="text" maxlength="16" placeholder="Nhập tên lưu Top 5 (hoặc đăng nhập)..." />
+            <button id="saveScoreBtn" class="small-save-btn" type="button">Lưu</button>
+          </div>
+
+          <div id="reviewWrap" class="review-wrap hidden">
+            <h3>Ôn lại các câu chưa đúng</h3>
+            <ul id="reviewList" class="review-list"></ul>
+          </div>
+
+          <div class="result-actions-primary">
+            <button id="nextStageBtn" class="primary-btn hidden" type="button">▶ Chơi tiếp</button>
+            <button id="playAgainBtn" class="primary-btn" type="button">🔄 Chơi lại</button>
+            <button id="backMenuBtn" class="secondary-btn" type="button">🏠 Menu</button>
+          </div>
+          <div class="result-actions-secondary">
+            <button id="retryWrongBtn" class="res-chip warn hidden" type="button">Ôn lại câu sai</button>
+            <button id="flashWrongBtn" class="res-chip hidden" type="button" title="Lướt nhanh thẻ ghi nhớ các câu vừa sai">🃏 Thẻ câu sai</button>
+            <button id="resultStatsBtn" class="res-chip" type="button">📊 Báo cáo</button>
+            <button id="exportCardPngBtn" class="res-chip" type="button">📸 Ảnh PNG</button>
+            <button id="exportReportBtn" class="res-chip" type="button">⬇ Excel</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Nút điều khiển trái / giảm tốc / tăng tốc / phải -->
+    <footer id="controls1p" class="controls-bar">
+      <button id="btnLeft" class="steer-btn" type="button" aria-label="Sang làn trái">
+        <span class="arrow">←</span>
+        <span class="btn-label">Trái</span>
+      </button>
+      <button id="btnSlow" class="steer-btn speed-btn slow" type="button" aria-label="Giảm tốc">
+        <span class="arrow">↓</span>
+        <span class="btn-label">Giảm tốc</span>
+      </button>
+      <button id="btnFast" class="steer-btn speed-btn fast" type="button" aria-label="Tăng tốc">
+        <span class="arrow">↑</span>
+        <span class="btn-label">Tăng tốc</span>
+      </button>
+      <button id="btnRight" class="steer-btn" type="button" aria-label="Sang làn phải">
+        <span class="arrow">→</span>
+        <span class="btn-label">Phải</span>
+      </button>
+    </footer>
+
+    <!-- Nút điều khiển riêng cho chế độ 2 người chơi -->
+    <footer id="controls2p" class="controls-bar hidden">
+      <button id="btnP1Left" class="steer-btn" type="button">P1 ← (A)</button>
+      <button id="btnP1Right" class="steer-btn" type="button">P1 → (D)</button>
+      <button id="btnP2Left" class="steer-btn speed-btn slow" type="button">P2 ←</button>
+      <button id="btnP2Right" class="steer-btn speed-btn slow" type="button">P2 →</button>
+    </footer>
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="xlsx-helper.js"></script>
+  <script src="share-card.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

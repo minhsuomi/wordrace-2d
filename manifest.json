@@ -1,0 +1,17 @@
+{
+  "name": "WordRace 2D — Đua Xe Học Tiếng Anh",
+  "short_name": "WordRace",
+  "description": "Trò chơi đua xe 2D/2.5D luyện 7 dạng bài tiếng Anh theo khung CEFR A1–C2.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#2563eb",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%232563eb'/%3E%3Ctext x='50%25' y='56%25' font-size='68' text-anchor='middle' dominant-baseline='middle'%3E%F0%9F%8F%8E%EF%B8%8F%3C/text%3E%3C/svg%3E",
+      "sizes": "128x128",
+      "type": "image/svg+xml"
+    }
+  ]
+}
